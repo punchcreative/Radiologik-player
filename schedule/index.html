@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="nl" data-bs-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Programmaoverzicht</title>
+    <!-- Pas deze paden aan naar jouw lokale bestanden -->
+    <link rel="stylesheet" href="../css/bootstrap.min.css" />
+    <link rel="stylesheet" href="../css/style.css" />
+    <style>
+      /* Laat de achtergrond uit jouw eigen style.css het werk doen */
+      body {
+        min-height: 100vh;
+      }
+
+      /* Sticky header met subtiele glas-look over jouw eigen achtergrond */
+      .schedule-header {
+        background-color: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      /* Horizontale swipe-container met snap per dag */
+      .schedule-carousel {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scroll-behavior: smooth;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .schedule-carousel::-webkit-scrollbar {
+        display: none;
+      }
+
+      /* Elke dag vult exact 100% van de breedte */
+      .day-slide {
+        flex: 0 0 100%;
+        width: 100%;
+        scroll-snap-align: start;
+        padding: 0 0.75rem 2rem;
+      }
+
+      /* Compacte 1-rij programma-kaart */
+      .show-card {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        border-radius: 0.5rem;
+        padding: 0.55rem 0.85rem;
+        margin-bottom: 0.4rem;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+      }
+
+      .show-time {
+        font-size: 0.8rem;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        opacity: 0.85;
+        min-width: 82px;
+      }
+
+      .show-title {
+        font-size: 0.92rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex: 1;
+      }
+
+      /* Accent voor het programma dat NU speelt */
+      .show-card.is-live {
+        outline: 2px solid #fff;
+        outline-offset: 1px;
+        box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+      }
+
+      /* Dag-knopjes bovenaan */
+      .day-pills {
+        display: flex;
+        gap: 0.35rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .day-pills::-webkit-scrollbar {
+        display: none;
+      }
+      .day-pill {
+        flex: 1 0 auto;
+        font-size: 0.82rem;
+        font-weight: 600;
+        border-radius: 2rem;
+      }
+
+      /* Vandaag behoudt altijd een subtiele tint als je naar een andere dag scrolt */
+      .day-pill.is-today:not(.btn-primary) {
+        background-color: rgba(13, 110, 253, 0.22);
+        border-color: rgba(13, 110, 253, 0.6);
+        color: #cfe2ff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container-fluid px-0" style="max-width: 600px">
+      <!-- Sticky header met dag-navigatie -->
+      <div class="sticky-top schedule-header px-3 py-2">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h1 class="h6 mb-0 fw-bold">Programmaoverzicht</h1>
+          <span id="current-date-label" class="small opacity-75"></span>
+        </div>
+        <div id="day-pills" class="day-pills"></div>
+      </div>
+
+      <!-- Swipe-gebied voor de 7 dagen -->
+      <div id="schedule-carousel" class="schedule-carousel mt-3">
+        <div class="text-center w-100 py-5 opacity-75">Rooster laden...</div>
+      </div>
+    </div>
+
+    <script>
+      const DAY_MAP = {
+        Sun: "Zo",
+        Mon: "Ma",
+        Tue: "Di",
+        Wed: "Wo",
+        Thu: "Do",
+        Fri: "Vr",
+        Sat: "Za",
+      };
+
+      async function loadSchedule() {
+        const carousel = document.getElementById("schedule-carousel");
+        const pillsContainer = document.getElementById("day-pills");
+        const dateLabel = document.getElementById("current-date-label");
+
+        try {
+          const response = await fetch(`WeekSchedule.html?t=${Date.now()}`);
+          if (!response.ok) throw new Error("Kan WeekSchedule.html niet laden");
+
+          const htmlText = await response.text();
+          const doc = new DOMParser().parseFromString(htmlText, "text/html");
+
+          const headers = Array.from(
+            doc.querySelectorAll("table.rlsc thead th"),
+          )
+            .slice(1)
+            .map((th) => th.textContent.trim());
+
+          const rows = Array.from(doc.querySelectorAll("table.rlsc tbody tr"));
+
+          const daysData = headers.map((headerText, dayIndex) => {
+            const blocks = [];
+
+            rows.forEach((row) => {
+              const cells = row.querySelectorAll("td");
+              const time = cells[0].textContent.trim();
+              const cell = cells[dayIndex + 1];
+              if (!cell) return;
+
+              const title = cell.textContent.trim();
+              const bgColor = cell.style.backgroundColor || "rgb(40, 40, 40)";
+              const textColor = cell.style.color || "#111111";
+
+              const lastBlock = blocks[blocks.length - 1];
+
+              if (lastBlock && (title === "" || title === lastBlock.title)) {
+                lastBlock.endTime = add30Minutes(time);
+              } else {
+                blocks.push({
+                  title: title || "Non-stop",
+                  startTime: time,
+                  endTime: add30Minutes(time),
+                  bgColor,
+                  textColor,
+                });
+              }
+            });
+
+            return { headerText, blocks };
+          });
+
+          const now = new Date();
+          const currentMinutes = now.getHours() * 60 + now.getMinutes();
+          const todayShortEng = [
+            "Sun",
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+          ][now.getDay()];
+
+          let todayIndex = daysData.findIndex((d) =>
+            d.headerText.startsWith(todayShortEng),
+          );
+          if (todayIndex === -1) todayIndex = 0;
+
+          pillsContainer.innerHTML = "";
+          carousel.innerHTML = "";
+
+          daysData.forEach((day, idx) => {
+            const shortEng = day.headerText.slice(0, 3);
+            const shortNl = DAY_MAP[shortEng] || shortEng;
+            const isToday = idx === todayIndex;
+
+            // Knopje bovenaan
+            const btn = document.createElement("button");
+            btn.className = `btn btn-sm day-pill ${isToday ? "btn-primary is-today" : "btn-outline-secondary"}`;
+            btn.textContent = shortNl;
+            btn.addEventListener("click", () => {
+              carousel.scrollTo({
+                left: idx * carousel.clientWidth,
+                behavior: "smooth",
+              });
+            });
+            pillsContainer.appendChild(btn);
+
+            // Dag-kolom (slide)
+            const slide = document.createElement("div");
+            slide.className = "day-slide";
+
+            day.blocks.forEach((block) => {
+              const isLive =
+                isToday &&
+                currentMinutes >= toMinutes(block.startTime) &&
+                currentMinutes < toMinutes(block.endTime);
+
+              const card = document.createElement("div");
+              card.className = `show-card ${isLive ? "is-live" : ""}`;
+              card.style.backgroundColor = block.bgColor;
+              card.style.color = block.textColor;
+
+              card.innerHTML = `
+              <span class="show-time">${block.startTime} – ${block.endTime}</span>
+              <span class="show-title">${block.title}</span>
+              ${isLive ? '<span class="badge bg-white text-dark">NU</span>' : ""}
+            `;
+              slide.appendChild(card);
+            });
+
+            carousel.appendChild(slide);
+          });
+
+          function updateActiveDay(index) {
+            const buttons = pillsContainer.querySelectorAll(".day-pill");
+            buttons.forEach((b, i) => {
+              b.classList.toggle("btn-primary", i === index);
+              b.classList.toggle("btn-outline-secondary", i !== index);
+            });
+            dateLabel.textContent = daysData[index].headerText;
+          }
+
+          carousel.addEventListener("scroll", () => {
+            const index = Math.round(
+              carousel.scrollLeft / carousel.clientWidth,
+            );
+            if (index >= 0 && index < daysData.length) {
+              updateActiveDay(index);
+            }
+          });
+
+          updateActiveDay(todayIndex);
+          carousel.scrollTo({
+            left: todayIndex * carousel.clientWidth,
+            behavior: "instant",
+          });
+        } catch (err) {
+          carousel.innerHTML = `<div class="alert alert-danger mx-3 w-100">Fout bij laden rooster: ${err.message}</div>`;
+        }
+      }
+
+      function toMinutes(hhmm) {
+        const [h, m] = hhmm.split(":").map(Number);
+        return h * 60 + m;
+      }
+
+      function add30Minutes(hhmm) {
+        const total = toMinutes(hhmm) + 30;
+        const h = String(Math.floor(total / 60)).padStart(2, "0");
+        const m = String(total % 60).padStart(2, "0");
+        return `${h}:${m}`;
+      }
+
+      loadSchedule();
+    </script>
+  </body>
+</html>

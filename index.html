@@ -151,6 +151,20 @@
           </div>
         </div>
       </section>
+      <!-- Knop voor huidig programma -->
+      <div class="container mt-3">
+        <div class="row justify-content-center">
+          <div class="col-12 col-lg-8">
+            <button
+              id="openScheduleBtn"
+              type="button"
+              class="schedule-trigger-btn"
+            >
+              <span id="currentShowLabel">Programma laden...</span>
+            </button>
+          </div>
+        </div>
+      </div>
       <footer id="footer">
         <div class="container w-auto">
           <div class="row d-flex justify-content-center">
@@ -160,6 +174,32 @@
           </div>
         </div>
       </footer>
+    </div>
+    <!-- Slide-in Programmaoverzicht Overlay -->
+    <div id="scheduleOverlay" class="schedule-overlay" aria-hidden="true">
+      <div class="schedule-overlay-inner">
+        <div class="schedule-header px-3 py-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <h2 class="h6 mb-0 fw-bold">Programmaoverzicht</h2>
+              <span id="current-date-label" class="small opacity-75"></span>
+            </div>
+            <button
+              id="closeScheduleBtn"
+              type="button"
+              class="schedule-close-btn"
+              aria-label="Sluiten"
+            >
+              &times;
+            </button>
+          </div>
+          <div id="day-pills" class="day-pills"></div>
+        </div>
+
+        <div id="schedule-carousel" class="schedule-carousel mt-3">
+          <div class="text-center w-100 py-5 opacity-75">Rooster laden...</div>
+        </div>
+      </div>
     </div>
     <script src="js/bootstrap.bundle.min.js" defer></script>
     <script src="js/env-loader.js" defer></script>

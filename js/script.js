@@ -1105,6 +1105,9 @@ async function setupAudioPlayer() {
   audio.autoplay = false;
   audio.loop = false;
   audio.muted = false;
+  // Voorkom dat iOS de stream-URL direct naar een oude Apple TV stuurt, fix voor oude Apple TV 3
+  audio.setAttribute("x-webkit-airplay", "deny");
+  audio.disableRemotePlayback = true;
 
   if ("mozPreservesPitch" in audio) audio.mozPreservesPitch = false;
   if ("webkitPreservesPitch" in audio) audio.webkitPreservesPitch = false;
@@ -1295,6 +1298,10 @@ function togglePlay() {
       audio.autoplay = false;
       audio.loop = false;
       audio.muted = false;
+      // Voorkom dat iOS de stream-URL direct naar een oude Apple TV stuurt
+      audio.setAttribute("x-webkit-airplay", "deny");
+      audio.disableRemotePlayback = true;
+
       setupAudioEventListeners();
     } else {
       // BELANGRIJK: Forceer altijd een verse connectie om stale buffers te voorkomen
@@ -1409,3 +1416,211 @@ window.addEventListener("online", () => {
     }, 1000);
   }
 });
+/* =========================
+   Programmaoverzicht (Schedule)
+   ========================= */
+(function initScheduleModule() {
+  const DAY_MAP = {
+    Sun: "Zo",
+    Mon: "Ma",
+    Tue: "Di",
+    Wed: "Wo",
+    Thu: "Do",
+    Fri: "Vr",
+    Sat: "Za",
+  };
+
+  const openBtn = document.getElementById("openScheduleBtn");
+  const closeBtn = document.getElementById("closeScheduleBtn");
+  const overlay = document.getElementById("scheduleOverlay");
+  const currentShowLabel = document.getElementById("currentShowLabel");
+  const carousel = document.getElementById("schedule-carousel");
+  const pillsContainer = document.getElementById("day-pills");
+  const dateLabel = document.getElementById("current-date-label");
+
+  if (!openBtn || !overlay) return;
+
+  let daysData = [];
+  let todayIndex = 0;
+
+  function toMinutes(hhmm) {
+    const [h, m] = hhmm.split(":").map(Number);
+    return h * 60 + m;
+  }
+
+  function add30Minutes(hhmm) {
+    const total = toMinutes(hhmm) + 30;
+    const h = String(Math.floor(total / 60)).padStart(2, "0");
+    const m = String(total % 60).padStart(2, "0");
+    return `${h}:${m}`;
+  }
+
+  function updateActiveDay(index) {
+    const buttons = pillsContainer.querySelectorAll(".day-pill");
+    buttons.forEach((b, i) => {
+      b.classList.toggle("btn-primary", i === index);
+      b.classList.toggle("btn-outline-secondary", i !== index);
+    });
+    if (daysData[index]) {
+      dateLabel.textContent = daysData[index].headerText;
+    }
+  }
+
+  function renderSchedule() {
+    if (!daysData.length) return;
+
+    const now = new Date();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    const todayShortEng = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][
+      now.getDay()
+    ];
+
+    todayIndex = daysData.findIndex((d) =>
+      d.headerText.startsWith(todayShortEng),
+    );
+    if (todayIndex === -1) todayIndex = 0;
+
+    pillsContainer.innerHTML = "";
+    carousel.innerHTML = "";
+
+    let liveShowText = "Programmaoverzicht";
+
+    daysData.forEach((day, idx) => {
+      const shortEng = day.headerText.slice(0, 3);
+      const shortNl = DAY_MAP[shortEng] || shortEng;
+      const isToday = idx === todayIndex;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `btn btn-sm day-pill ${isToday ? "btn-primary is-today" : "btn-outline-secondary"}`;
+      btn.textContent = shortNl;
+      btn.addEventListener("click", () => {
+        carousel.scrollTo({
+          left: idx * carousel.clientWidth,
+          behavior: "smooth",
+        });
+      });
+      pillsContainer.appendChild(btn);
+
+      const slide = document.createElement("div");
+      slide.className = "day-slide";
+
+      day.blocks.forEach((block) => {
+        const isLive =
+          isToday &&
+          currentMinutes >= toMinutes(block.startTime) &&
+          currentMinutes < toMinutes(block.endTime);
+
+        if (isLive) {
+          liveShowText = `Nu: ${block.title} (${block.startTime} – ${block.endTime})`;
+        }
+
+        const card = document.createElement("div");
+        card.className = `show-card ${isLive ? "is-live" : ""}`;
+        card.style.backgroundColor = block.bgColor;
+        card.style.color = block.textColor;
+
+        card.innerHTML = `
+          <span class="show-time">${block.startTime} – ${block.endTime}</span>
+          <span class="show-title">${block.title}</span>
+          ${isLive ? '<span class="badge bg-white text-dark">NU</span>' : ""}
+        `;
+        slide.appendChild(card);
+      });
+
+      carousel.appendChild(slide);
+    });
+
+    currentShowLabel.textContent = liveShowText;
+    updateActiveDay(todayIndex);
+  }
+
+  async function loadScheduleData() {
+    try {
+      const response = await fetch(
+        `schedule/WeekSchedule.html?t=${Date.now()}`,
+      );
+      if (!response.ok) throw new Error("Kan WeekSchedule.html niet laden");
+
+      const htmlText = await response.text();
+      const doc = new DOMParser().parseFromString(htmlText, "text/html");
+
+      const headers = Array.from(doc.querySelectorAll("table.rlsc thead th"))
+        .slice(1)
+        .map((th) => th.textContent.trim());
+
+      const rows = Array.from(doc.querySelectorAll("table.rlsc tbody tr"));
+
+      daysData = headers.map((headerText, dayIndex) => {
+        const blocks = [];
+
+        rows.forEach((row) => {
+          const cells = row.querySelectorAll("td");
+          const time = cells[0].textContent.trim();
+          const cell = cells[dayIndex + 1];
+          if (!cell) return;
+
+          const title = cell.textContent.trim();
+          const bgColor = cell.style.backgroundColor || "rgb(40, 40, 40)";
+          const textColor = cell.style.color || "#111111";
+
+          const lastBlock = blocks[blocks.length - 1];
+
+          if (lastBlock && (title === "" || title === lastBlock.title)) {
+            lastBlock.endTime = add30Minutes(time);
+          } else {
+            blocks.push({
+              title: title || "Non-stop",
+              startTime: time,
+              endTime: add30Minutes(time),
+              bgColor,
+              textColor,
+            });
+          }
+        });
+
+        return { headerText, blocks };
+      });
+
+      renderSchedule();
+    } catch (err) {
+      currentShowLabel.textContent = "Programmaoverzicht";
+      carousel.innerHTML = `<div class="alert alert-danger mx-3 w-100">Fout bij laden rooster: ${err.message}</div>`;
+    }
+  }
+
+  function openOverlay() {
+    overlay.classList.add("is-open");
+    overlay.setAttribute("aria-hidden", "false");
+    carousel.scrollTo({
+      left: todayIndex * carousel.clientWidth,
+      behavior: "instant",
+    });
+  }
+
+  function closeOverlay() {
+    overlay.classList.remove("is-open");
+    overlay.setAttribute("aria-hidden", "true");
+  }
+
+  openBtn.addEventListener("click", openOverlay);
+  closeBtn.addEventListener("click", closeOverlay);
+
+  carousel.addEventListener("scroll", () => {
+    const index = Math.round(carousel.scrollLeft / carousel.clientWidth);
+    if (index >= 0 && index < daysData.length) {
+      updateActiveDay(index);
+    }
+  });
+
+  // Sluit overlay ook met Escape op desktop
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && overlay.classList.contains("is-open")) {
+      closeOverlay();
+    }
+  });
+
+  // Laad direct bij opstarten en ververs de "NU"-status elke minuut
+  loadScheduleData();
+  setInterval(renderSchedule, 60000);
+})();
