@@ -1,4 +1,4 @@
-const activeCacheVersion = 1811; // ook aanpassen in app.json (bijv. 1.8.8)
+const activeCacheVersion = 1821; // ook aanpassen in app.json (bijv. 1.8.8)
 const activeCacheName = `rlplayer-${activeCacheVersion}`;
 
 console.log(`Service Worker: Using cache version ${activeCacheVersion}`);

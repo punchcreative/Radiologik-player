@@ -64,12 +64,14 @@
                         <p
                           id="currentSongDisplay"
                           class="current-song text-uppercase"
+                          data-i18n="Loading..."
                         >
                           Loading...
                         </p>
                         <p
                           id="currentArtistDisplay"
                           class="current-artist text-capitalize"
+                          data-i18n="playlist data"
                         >
                           playlist data
                         </p>
@@ -135,21 +137,6 @@
             </div>
           </div>
         </div>
-
-        <div class="container bulb w-auto">
-          <div class="row d-flex justify-content-center">
-            <div class="text-center col-12">
-              <span class="nightshift d-inline ms-1">
-                <img
-                  id="nightshift"
-                  src="assets/icons/lightbulb-light.svg"
-                  alt="Night Shift"
-                  class="nightshift-icon ms-2"
-                />
-              </span>
-            </div>
-          </div>
-        </div>
       </section>
       <!-- Knop voor huidig programma -->
       <div class="container mt-3">
@@ -158,10 +145,25 @@
             <button
               id="openScheduleBtn"
               type="button"
-              class="schedule-trigger-btn"
+              class="schedule-trigger-btn d-none"
             >
               <span id="currentShowLabel">Programma laden...</span>
             </button>
+          </div>
+        </div>
+      </div>
+      <!-- Night Shift knop -->
+      <div class="container bulb w-auto mt-3">
+        <div class="row d-flex justify-content-center">
+          <div class="text-center col-12">
+            <span class="nightshift d-inline ms-1">
+              <img
+                id="nightshift"
+                src="assets/icons/lightbulb-light.svg"
+                alt="Night Shift"
+                class="nightshift-icon ms-2"
+              />
+            </span>
           </div>
         </div>
       </div>
@@ -181,16 +183,28 @@
         <div class="schedule-header px-3 py-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <div>
-              <h2 class="h6 mb-0 fw-bold">Programmaoverzicht</h2>
+              <h2 class="h6 mb-0 fw-bold" data-i18n="Program schedule">
+                Program schedule
+              </h2>
               <span id="current-date-label" class="small opacity-75"></span>
             </div>
             <button
               id="closeScheduleBtn"
               type="button"
-              class="schedule-close-btn"
+              class="btn btn-outline-light btn-sm"
               aria-label="Sluiten"
             >
-              &times;
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <path d="M3 3l10 10M13 3L3 13" />
+              </svg>
             </button>
           </div>
           <div id="day-pills" class="day-pills"></div>

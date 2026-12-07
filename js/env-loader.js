@@ -96,6 +96,11 @@ class EnvLoader {
         "VITE_ENABLE_PASSWORD_PROTECTION",
         false,
       ),
+      // Language Settings (nl / en)
+      LANGUAGE: this.get("VITE_LANGUAGE", "nl"),
+
+      // Schedule Settings
+      ENABLE_SCHEDULE: this.getBool("VITE_ENABLE_SCHEDULE", false),
 
       APP_CONFIG: {
         // PWA Settings

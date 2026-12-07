@@ -1,3 +1,108 @@
+const TRANSLATIONS = {
+  nl: {
+    html_lang: "nl-NL",
+    locale: "nl-NL",
+    loading: "Laden...",
+    playlist_data: "afspeellijst gegevens",
+    schedule_loading: "Programma laden...",
+    schedule_title: "Programmaoverzicht",
+    roster_loading: "Laden programmering...",
+    close: "Sluiten",
+    live_badge: "NU",
+    non_stop: "Non-stop",
+    schedule_load_error: "Fout bij laden programmering",
+    next_song: "Volgend nummer...",
+    playlist_failed_title: "Afspeellijst ophalen mislukt",
+    playlist_failed_local:
+      "⚠️ Kan geen live afspeellijst ophalen tijdens localhost-ontwikkeling. Trackinformatie kan verouderd zijn.",
+    playlist_failed_prod:
+      "⚠️ Kan huidige afspeellijst niet ophalen. Trackinformatie kan verouderd zijn tot de verbinding is hersteld.",
+    click_to_dismiss: "Klik om te sluiten",
+    update_available: "App-update beschikbaar!",
+    update_now: "Nu updaten",
+    update_later: "Later",
+    stream_unreachable: "De streamingserver is op dit moment niet bereikbaar.",
+    config_failed: "Kan applicatieconfiguratie niet laden.",
+    private_stream: "Privé-stream",
+    password_prompt: "Voer het wachtwoord in om te luisteren:",
+    password_incorrect: "Onjuist wachtwoord.",
+    password_show: "Toon wachtwoord",
+    password_submit: "Inloggen",
+    password_https_error: "Fout: versleuteling vereist een HTTPS-verbinding.",
+    days: {
+      Sun: "Zo",
+      Mon: "Ma",
+      Tue: "Di",
+      Wed: "Wo",
+      Thu: "Do",
+      Fri: "Vr",
+      Sat: "Za",
+    },
+  },
+  en: {
+    html_lang: "en-US",
+    locale: "en-GB",
+    loading: "Loading...",
+    playlist_data: "playlist data",
+    schedule_loading: "Loading schedule...",
+    schedule_title: "Program schedule",
+    roster_loading: "Loading schedule...",
+    close: "Close",
+    live_badge: "LIVE",
+    non_stop: "Non-stop",
+    schedule_load_error: "Error loading schedule",
+    next_song: "Next song...",
+    playlist_failed_title: "Playlist Fetch Failed",
+    playlist_failed_local:
+      "⚠️ Cannot fetch live playlist data during localhost development. The displayed track information may be outdated.",
+    playlist_failed_prod:
+      "⚠️ Failed to fetch current playlist data. Track information may be outdated until connection is restored.",
+    click_to_dismiss: "Click to dismiss",
+    update_available: "App update available!",
+    update_now: "Update Now",
+    update_later: "Later",
+    stream_unreachable: "Streaming server is not reachable at the moment.",
+    config_failed: "Failed to load application configuration.",
+    private_stream: "Private Stream",
+    password_prompt: "Please enter the password to access this content:",
+    password_incorrect: "Incorrect password.",
+    password_show: "Show password",
+    password_submit: "Submit",
+    password_https_error: "Error: Hashing requires HTTPS context.",
+    days: {
+      Sun: "Sun",
+      Mon: "Mon",
+      Tue: "Tue",
+      Wed: "Wed",
+      Thu: "Thu",
+      Fri: "Fri",
+      Sat: "Sat",
+    },
+  },
+};
+
+function getActiveLang() {
+  const raw = (typeof CONFIG !== "undefined" && CONFIG?.LANGUAGE) || "nl";
+  return raw.toString().toLowerCase().startsWith("en") ? "en" : "nl";
+}
+
+function t(key) {
+  const lang = getActiveLang();
+  return TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.nl[key] ?? key;
+}
+
+function applyTranslations() {
+  document.documentElement.lang = t("html_lang");
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key) el.textContent = t(key);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-aria");
+    if (key) el.setAttribute("aria-label", t(key));
+  });
+}
+
 let APP_VERSION,
   APP_NAME,
   APP_DESCRIPTION,
@@ -10,7 +115,8 @@ let APP_VERSION,
   APP_URL,
   fetchIntervalId,
   audio,
-  userInitiatedPause = false;
+  userInitiatedPause = false,
+  isReconnecting = false;
 
 async function sha256(str) {
   const encoder = new TextEncoder();
@@ -171,13 +277,13 @@ function showPlaylistErrorNotification(url, error) {
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";
   const message = isLocalhost
-    ? "⚠️ Cannot fetch live playlist data during localhost development. The displayed track information may be outdated."
-    : "⚠️ Failed to fetch current playlist data. Track information may be outdated until connection is restored.";
+    ? t("playlist_failed_local")
+    : t("playlist_failed_prod");
 
   notification.innerHTML = `
-    <div style="font-weight: bold; margin-bottom: 4px;">Playlist Fetch Failed</div>
+    <div style="font-weight: bold; margin-bottom: 4px;">${t("playlist_failed_title")}</div>
     <div style="font-size: 12px;">${message}</div>
-    <div style="font-size: 11px; margin-top: 6px;">Click to dismiss</div>
+    <div style="font-size: 11px; margin-top: 6px;">${t("click_to_dismiss")}</div>
   `;
 
   notification.style.cursor = "pointer";
@@ -249,9 +355,9 @@ function showUpdateNotification() {
   updateDiv.id = "update-notification";
   updateDiv.innerHTML = `
     <div style="position: fixed; top: 10px; right: 10px; background: #031521; color: white; padding: 10px; border-radius: 5px; z-index: 10000; box-shadow: 0 2px 10px rgba(0,0,0,0.5);">
-      <p style="margin: 0 0 10px 0;">App update available!</p>
-      <button id="update-btn" style="background: #007bff; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer;">Update Now</button>
-      <button id="dismiss-btn" style="background: #6c757d; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; margin-left: 5px;">Later</button>
+      <p style="margin: 0 0 10px 0;">${t("update_available")}</p>
+      <button id="update-btn" style="background: #007bff; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer;">${t("update_now")}</button>
+      <button id="dismiss-btn" style="background: #6c757d; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; margin-left: 5px;">${t("update_later")}</button>
     </div>
   `;
   document.body.appendChild(updateDiv);
@@ -290,7 +396,7 @@ async function setStreamingUrl(url) {
     }
     debugLog.warn(`Stream URL ${url} returned status: ${response.status}`);
   } catch (error) {}
-  alert("Streaming server is not reachable at the moment.");
+  alert(t("stream_unreachable"));
 }
 
 function setVolume(volume) {
@@ -371,6 +477,8 @@ async function loadAppVars() {
         window.CONFIG = {
           PASSWORD_HASH: "default-hash-please-configure",
           ENABLE_PASSWORD_PROTECTION: false,
+          ENABLE_SCHEDULE: false,
+          LANGUAGE: "nl",
           APP_CONFIG: {
             scope: "/",
             background_color: "#031521",
@@ -386,6 +494,8 @@ async function loadAppVars() {
       }
     }
   }
+
+  applyTranslations();
 
   correctPasswordHash =
     CONFIG?.PASSWORD_HASH || "default-hash-please-configure";
@@ -464,6 +574,10 @@ async function loadAppVars() {
         }
       }
 
+      if (CONFIG?.ENABLE_SCHEDULE === true) {
+        initScheduleModule();
+      }
+
       if (CONFIG?.ENABLE_PASSWORD_PROTECTION === true) {
         checkPassword();
       } else {
@@ -471,7 +585,7 @@ async function loadAppVars() {
       }
     })
     .catch(() => {
-      alert("Failed to load application configuration.");
+      alert(t("config_failed"));
     });
 }
 
@@ -505,16 +619,16 @@ function checkPassword() {
     box.style.color = "#333";
 
     box.innerHTML = `
-      <strong style="display:block; margin-bottom:10px; font-size:1.1em;">Private Stream</strong>
-      <p style="margin-bottom:10px;">Please enter the password to access this content:</p>
+      <strong style="display:block; margin-bottom:10px; font-size:1.1em;">${t("private_stream")}</strong>
+      <p style="margin-bottom:10px;">${t("password_prompt")}</p>
       <input type="password" id="passwordInput" style="width: 80%; padding: 8px; font-size: 1em; border: 1px solid #ccc; border-radius: 4px;" autofocus autocomplete="off" />
-      <p id="passwordError" style="color:red; font-size:0.9em; display:none; margin-top:8px;">Incorrect password.</p>
+      <p id="passwordError" style="color:red; font-size:0.9em; display:none; margin-top:8px;">${t("password_incorrect")}</p>
       <br>
       <label style="font-size:0.9em; cursor:pointer; display:inline-block; margin-top:10px;">
-        <input type="checkbox" id="togglePassword" style="margin-right:4px;" /> Show password
+        <input type="checkbox" id="togglePassword" style="margin-right:4px;" /> ${t("password_show")}
       </label>
       <br><br>
-      <button id="submitPassword" style="padding: 8px 20px; background: #031521; color: #fff; border: none; border-radius: 4px; cursor:pointer;">Submit</button>
+      <button id="submitPassword" style="padding: 8px 20px; background: #031521; color: #fff; border: none; border-radius: 4px; cursor:pointer;">${t("password_submit")}</button>
     `;
 
     modal.appendChild(box);
@@ -537,7 +651,7 @@ function checkPassword() {
       errorText.style.display = "none";
 
       if (!window.crypto || !window.crypto.subtle) {
-        errorText.textContent = "Error: Hashing requires HTTPS context.";
+        errorText.textContent = t("password_https_error");
         errorText.style.display = "block";
         return;
       }
@@ -545,7 +659,6 @@ function checkPassword() {
       sha256(password)
         .then((hash) => {
           correctPasswordHashPromise.then((correctHash) => {
-            // Compare cleanly, avoiding space and capitalization mismatch issues
             if (hash.toLowerCase() === correctHash.trim().toLowerCase()) {
               localStorage.setItem("passwordAccepted", correctHash.trim());
               document.body.removeChild(modal);
@@ -567,6 +680,75 @@ function checkPassword() {
 function changeTitlePage(title = RADIO_NAME) {
   document.title = title;
 }
+
+function applySongMarquee(song) {
+  const currentSong = document.getElementById("currentSongDisplay");
+  if (!currentSong) return;
+
+  currentSong.classList.remove("marquee-container");
+  currentSong.textContent = song;
+
+  // Meet de werkelijke tekstbreedte op 1 regel (inclusief hoofdletters uit CSS)
+  const computedStyle = window.getComputedStyle(currentSong);
+  const measureSpan = document.createElement("span");
+  measureSpan.style.font = computedStyle.font;
+  measureSpan.style.fontSize = computedStyle.fontSize;
+  measureSpan.style.fontWeight = computedStyle.fontWeight;
+  measureSpan.style.fontFamily = computedStyle.fontFamily;
+  measureSpan.style.letterSpacing = computedStyle.letterSpacing;
+  measureSpan.style.textTransform = computedStyle.textTransform;
+  measureSpan.style.whiteSpace = "nowrap";
+  measureSpan.style.visibility = "hidden";
+  measureSpan.style.position = "absolute";
+  measureSpan.textContent = song;
+
+  document.body.appendChild(measureSpan);
+  const textWidth = measureSpan.getBoundingClientRect().width;
+  document.body.removeChild(measureSpan);
+
+  // Bepaal de beschikbare breedte van het tekstvak (ook binnen een max-width op iPad)
+  const container = currentSong.parentElement || currentSong;
+  const containerStyle = window.getComputedStyle(container);
+  const paddingX =
+    parseFloat(containerStyle.paddingLeft || 0) +
+    parseFloat(containerStyle.paddingRight || 0);
+  let availableWidth =
+    (container.getBoundingClientRect().width || window.innerWidth) - paddingX;
+
+  if (
+    computedStyle.maxWidth &&
+    computedStyle.maxWidth !== "none" &&
+    computedStyle.maxWidth.endsWith("px")
+  ) {
+    availableWidth = Math.min(
+      availableWidth,
+      parseFloat(computedStyle.maxWidth),
+    );
+  }
+
+  if (availableWidth <= 0) {
+    availableWidth = window.innerWidth - 32;
+  }
+
+  if (textWidth > availableWidth - 4) {
+    const span = document.createElement("span");
+    span.className = "marquee-content";
+    span.textContent = song;
+    currentSong.innerHTML = "";
+    currentSong.appendChild(span);
+    currentSong.classList.add("marquee-container");
+  }
+}
+
+let marqueeResizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(marqueeResizeTimer);
+  marqueeResizeTimer = setTimeout(() => {
+    if (musicActual) {
+      applySongMarquee(musicActual);
+    }
+  }, 200);
+});
 
 function refreshCurrentSong(
   song,
@@ -590,14 +772,8 @@ function refreshCurrentSong(
       currentSong.textContent = song;
       currentArtist.textContent = artist;
 
-      // Check title length and apply structural marquee wrapper
-      if (song.length > 25) {
-        currentSong.innerHTML = `<span class="marquee-content">${song}</span>`;
-        currentSong.classList.add("marquee-container");
-      } else {
-        currentSong.textContent = song;
-        currentSong.classList.remove("marquee-container");
-      }
+      // Controleer op basis van de werkelijke breedte of de titel moet scrollen
+      applySongMarquee(song);
 
       displayTrackCountdown(song, duration, startTime, nextTrackStarttime);
 
@@ -621,6 +797,7 @@ function refreshCurrentSong(
         navigator.mediaSession.setActionHandler("pause", () => togglePlay());
         navigator.mediaSession.setActionHandler("stop", () => {
           if (isPlayerIconPaused()) {
+            userInitiatedPause = true;
             setPlayerIcon(false);
             document.getElementById("playerButton").style.textShadow =
               "0 0 5px black";
@@ -935,7 +1112,7 @@ function displayTrackCountdown(song, duration, startTime, nextTrackStarttime) {
 
       if (remaining === 0 && !awaitingNextSong) {
         awaitingNextSong = true;
-        currentDurationElem.textContent = "Next song...";
+        currentDurationElem.textContent = t("next_song");
         currentDurationElem.style.opacity = "0.8";
         currentDurationElem.style.color = "";
         currentDurationElem.style.animation = "pulse 1.5s ease-in-out infinite";
@@ -1126,6 +1303,31 @@ async function setupAudioPlayer() {
   if (playerButton) playerButton.addEventListener("click", togglePlay);
 }
 
+function reconnectStream() {
+  if (userInitiatedPause || !isPlayerIconPaused()) return;
+  if (audio && !audio.paused && audio.readyState >= 3) return;
+
+  if (!audio) {
+    setupAudioPlayer();
+  }
+
+  isReconnecting = true;
+  audio.src = URL_STREAMING;
+  audio.load();
+  const playPromise = audio.play();
+  if (playPromise !== undefined) {
+    playPromise
+      .then(() => {
+        isReconnecting = false;
+      })
+      .catch(() => {
+        isReconnecting = false;
+      });
+  } else {
+    isReconnecting = false;
+  }
+}
+
 function setupAudioEventListeners() {
   if (!audio) return;
 
@@ -1133,6 +1335,7 @@ function setupAudioEventListeners() {
   let retryTimer = null;
   let bufferingTimeout = null;
   let healthCheckInterval = null;
+  const RETRY_DELAYS = [2000, 3000, 5000, 8000, 10000, 15000, 15000, 15000];
 
   function resetButtonState() {
     const playerButton = document.getElementById("playerButton");
@@ -1143,12 +1346,9 @@ function setupAudioEventListeners() {
     if (healthCheckInterval) clearInterval(healthCheckInterval);
     healthCheckInterval = setInterval(() => {
       const playerButton = document.getElementById("playerButton");
-      if (playerButton && isPlayerIconPaused()) {
+      if (playerButton && isPlayerIconPaused() && !userInitiatedPause) {
         if (audio.paused || audio.ended || audio.readyState < 2) {
-          resetButtonState();
-          audio.load();
-          const playPromise = audio.play();
-          if (playPromise !== undefined) playPromise.catch(() => {});
+          reconnectStream();
         }
       }
     }, 3000);
@@ -1171,41 +1371,35 @@ function setupAudioEventListeners() {
       bufferingTimeout = null;
     }
 
-    // Als de gebruiker zelf op pauze had gedrukt, negeer de fout
     if (userInitiatedPause) return;
 
-    if (retryCount < 3) {
+    if (retryCount < RETRY_DELAYS.length) {
+      const delay = RETRY_DELAYS[retryCount];
       retryCount++;
-      // Probeer na 3 seconden opnieuw in plaats van 10 seconden
       retryTimer = setTimeout(() => {
-        // Cruciaal: Forceer een compleet nieuwe verbinding, niet slechts hervatten
-        audio.src = URL_STREAMING;
-        audio.load();
-        const playPromise = audio.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(() => {
-            resetButtonState();
-          });
-        }
         retryTimer = null;
-      }, 3000);
+        reconnectStream();
+      }, delay);
     } else {
       resetButtonState();
       retryCount = 0;
     }
   }
 
-  audio.addEventListener("error", (e) => handleStreamError("error"));
+  audio.addEventListener("error", () => handleStreamError("error"));
+  audio.addEventListener("ended", () => handleStreamError("ended"));
   audio.addEventListener("stalled", () => {
     setTimeout(() => {
-      if (audio.readyState < 2) handleStreamError("stalled");
-    }, 10000);
+      if (audio.readyState < 2 && !userInitiatedPause) {
+        handleStreamError("stalled");
+      }
+    }, 5000);
   });
 
   let suspendCount = 0;
   audio.addEventListener("suspend", () => {
     suspendCount++;
-    if (suspendCount > 3) {
+    if (suspendCount > 3 && audio.readyState < 2) {
       handleStreamError("suspend");
       suspendCount = 0;
     }
@@ -1215,19 +1409,29 @@ function setupAudioEventListeners() {
   audio.addEventListener("emptied", () => {});
 
   audio.addEventListener("pause", () => {
-    setPlayerIcon(false);
-    const playerButton = document.getElementById("playerButton");
-    if (playerButton) playerButton.style.textShadow = "0 0 5px black";
-    stopHealthCheck();
+    if (isReconnecting) return;
 
-    // NIEUW: Verwijder de source zodat de browser stopt met foutief bufferen op de achtergrond
-    if (audio) {
-      audio.removeAttribute("src");
-      audio.load();
+    // Geen streamfout en stream niet afgebroken? Dan heeft iOS/systeem gepauzeerd
+    // (bijv. dicteren, telefoontje of Bedieningspaneel) -> respecteer de pauze.
+    if (!audio.error && !audio.ended) {
+      userInitiatedPause = true;
+      setPlayerIcon(false);
+      const playerButton = document.getElementById("playerButton");
+      if (playerButton) playerButton.style.textShadow = "0 0 5px black";
+      stopHealthCheck();
+
+      if (audio) {
+        audio.removeAttribute("src");
+        audio.load();
+      }
+    } else {
+      handleStreamError("unexpected pause");
     }
   });
 
   audio.addEventListener("play", () => {
+    userInitiatedPause = false;
+    isReconnecting = false;
     setPlayerIcon(true);
     const playerButton = document.getElementById("playerButton");
     if (playerButton) playerButton.style.textShadow = "none";
@@ -1247,9 +1451,10 @@ function setupAudioEventListeners() {
   audio.addEventListener("waiting", () => {
     if (bufferingTimeout) clearTimeout(bufferingTimeout);
     bufferingTimeout = setTimeout(() => {
-      if (audio.readyState < 3 && !audio.paused)
+      if (audio.readyState < 3 && !audio.paused) {
         handleStreamError("buffering timeout");
-    }, 15000);
+      }
+    }, 10000);
   });
 
   audio.addEventListener("canplaythrough", () => {
@@ -1260,6 +1465,7 @@ function setupAudioEventListeners() {
   });
 
   audio.addEventListener("playing", () => {
+    isReconnecting = false;
     retryCount = 0;
     suspendCount = 0;
     if (retryTimer) {
@@ -1288,6 +1494,7 @@ function togglePlay() {
       audio.currentTime = 0;
     }
   } else {
+    userInitiatedPause = false;
     setPlayerIcon(true);
     playerButton.style.textShadow = "0 0 5px black";
 
@@ -1305,6 +1512,7 @@ function togglePlay() {
       setupAudioEventListeners();
     } else {
       // BELANGRIJK: Forceer altijd een verse connectie om stale buffers te voorkomen
+      isReconnecting = true;
       audio.src = URL_STREAMING;
       audio.load();
     }
@@ -1313,9 +1521,16 @@ function togglePlay() {
 
     const playPromise = audio.play();
     if (playPromise !== undefined) {
-      playPromise.catch((error) => {
-        setPlayerIcon(false);
-      });
+      playPromise
+        .then(() => {
+          isReconnecting = false;
+        })
+        .catch(() => {
+          isReconnecting = false;
+          setPlayerIcon(false);
+        });
+    } else {
+      isReconnecting = false;
     }
   }
 }
@@ -1368,14 +1583,7 @@ document.addEventListener("visibilitychange", () => {
     if (audio && isPlayerIconPaused()) {
       // Controleer of de audio daadwerkelijk stilstaat. Zo niet: blijf er vanaf!
       if (audio.paused || audio.readyState === 0) {
-        audio.src = URL_STREAMING;
-        audio.load();
-        const playPromise = audio.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(() => {
-            setPlayerIcon(false);
-          });
-        }
+        reconnectStream();
       }
     }
   }
@@ -1402,32 +1610,35 @@ document.addEventListener("keydown", (event) => {
 });
 
 // Luister naar verbroken en herstelde netwerkverbindingen (Wifi <-> 4G)
-window.addEventListener("online", () => {
-  // Als de app weer online komt en de gebruiker had hem niet zelf gepauzeerd:
-  if (!userInitiatedPause && audio) {
-    // Geef de stream 1 seconde om de netwerk-handshake af te ronden en forceer een verse start
-    setTimeout(() => {
-      audio.src = URL_STREAMING;
-      audio.load();
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => setPlayerIcon(false));
-      }
-    }, 1000);
+function handleNetworkChange() {
+  if (!userInitiatedPause && isPlayerIconPaused() && audio) {
+    setTimeout(() => reconnectStream(), 1500);
+    setTimeout(() => reconnectStream(), 5000);
   }
-});
+}
+
+window.addEventListener("online", handleNetworkChange);
+if (navigator.connection) {
+  navigator.connection.addEventListener("change", handleNetworkChange);
+}
+
 /* =========================
    Programmaoverzicht (Schedule)
    ========================= */
-(function initScheduleModule() {
-  const DAY_MAP = {
-    Sun: "Zo",
-    Mon: "Ma",
-    Tue: "Di",
-    Wed: "Wo",
-    Thu: "Do",
-    Fri: "Vr",
-    Sat: "Za",
+function initScheduleModule() {
+  const MONTH_MAP = {
+    Jan: 0,
+    Feb: 1,
+    Mar: 2,
+    Apr: 3,
+    May: 4,
+    Jun: 5,
+    Jul: 6,
+    Aug: 7,
+    Sep: 8,
+    Oct: 9,
+    Nov: 10,
+    Dec: 11,
   };
 
   const openBtn = document.getElementById("openScheduleBtn");
@@ -1439,9 +1650,30 @@ window.addEventListener("online", () => {
   const dateLabel = document.getElementById("current-date-label");
 
   if (!openBtn || !overlay) return;
+  openBtn.classList.remove("d-none");
 
   let daysData = [];
   let todayIndex = 0;
+  let activeDayIndex = 0;
+  let lastScheduleHtml = "";
+
+  function formatScheduleHeaderDate(headerText) {
+    const match = headerText.match(/(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})/);
+    if (!match) return headerText;
+
+    const [, day, monthStr, year] = match;
+    const monthIndex = MONTH_MAP[monthStr];
+    if (monthIndex === undefined) return headerText;
+
+    const date = new Date(Number(year), monthIndex, Number(day));
+    const formatted = date.toLocaleDateString(t("locale"), {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  }
 
   function toMinutes(hhmm) {
     const [h, m] = hhmm.split(":").map(Number);
@@ -1456,19 +1688,23 @@ window.addEventListener("online", () => {
   }
 
   function updateActiveDay(index) {
+    activeDayIndex = index;
     const buttons = pillsContainer.querySelectorAll(".day-pill");
     buttons.forEach((b, i) => {
       b.classList.toggle("btn-primary", i === index);
       b.classList.toggle("btn-outline-secondary", i !== index);
     });
-    if (daysData[index]) {
-      dateLabel.textContent = daysData[index].headerText;
+    if (daysData[index] && dateLabel) {
+      dateLabel.textContent = formatScheduleHeaderDate(
+        daysData[index].headerText,
+      );
     }
   }
 
   function renderSchedule() {
     if (!daysData.length) return;
 
+    const dayMap = t("days");
     const now = new Date();
     const currentMinutes = now.getHours() * 60 + now.getMinutes();
     const todayShortEng = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][
@@ -1483,17 +1719,17 @@ window.addEventListener("online", () => {
     pillsContainer.innerHTML = "";
     carousel.innerHTML = "";
 
-    let liveShowText = "Programmaoverzicht";
+    let liveShowText = t("schedule_title");
 
     daysData.forEach((day, idx) => {
       const shortEng = day.headerText.slice(0, 3);
-      const shortNl = DAY_MAP[shortEng] || shortEng;
+      const shortLabel = dayMap[shortEng] || shortEng;
       const isToday = idx === todayIndex;
 
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `btn btn-sm day-pill ${isToday ? "btn-primary is-today" : "btn-outline-secondary"}`;
-      btn.textContent = shortNl;
+      btn.textContent = shortLabel;
       btn.addEventListener("click", () => {
         carousel.scrollTo({
           left: idx * carousel.clientWidth,
@@ -1512,7 +1748,7 @@ window.addEventListener("online", () => {
           currentMinutes < toMinutes(block.endTime);
 
         if (isLive) {
-          liveShowText = `Nu: ${block.title} (${block.startTime} – ${block.endTime})`;
+          liveShowText = `${block.title} (${block.startTime} – ${block.endTime})`;
         }
 
         const card = document.createElement("div");
@@ -1523,7 +1759,7 @@ window.addEventListener("online", () => {
         card.innerHTML = `
           <span class="show-time">${block.startTime} – ${block.endTime}</span>
           <span class="show-title">${block.title}</span>
-          ${isLive ? '<span class="badge bg-white text-dark">NU</span>' : ""}
+          ${isLive ? `<span class="badge bg-white text-dark">${t("live_badge")}</span>` : ""}
         `;
         slide.appendChild(card);
       });
@@ -1532,17 +1768,37 @@ window.addEventListener("online", () => {
     });
 
     currentShowLabel.textContent = liveShowText;
-    updateActiveDay(todayIndex);
+
+    // Behoud de gekozen dag als de overlay al open staat, anders spring naar vandaag
+    const isOverlayOpen = overlay.classList.contains("is-open");
+    const targetIndex = isOverlayOpen ? activeDayIndex : todayIndex;
+
+    updateActiveDay(targetIndex);
+    if (isOverlayOpen) {
+      carousel.scrollTo({
+        left: targetIndex * carousel.clientWidth,
+        behavior: "instant",
+      });
+    }
   }
 
   async function loadScheduleData() {
     try {
-      const response = await fetch(
-        `schedule/WeekSchedule.html?t=${Date.now()}`,
-      );
-      if (!response.ok) throw new Error("Kan WeekSchedule.html niet laden");
+      const response = await fetch(`WeekSchedule.html?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (!response.ok)
+        throw new Error("WeekSchedule.html (HTTP " + response.status + ")");
 
       const htmlText = await response.text();
+
+      // Als het bestand niet is aangepast, alleen de "NU"-status verversen
+      if (htmlText === lastScheduleHtml) {
+        renderSchedule();
+        return;
+      }
+
+      lastScheduleHtml = htmlText;
       const doc = new DOMParser().parseFromString(htmlText, "text/html");
 
       const headers = Array.from(doc.querySelectorAll("table.rlsc thead th"))
@@ -1570,7 +1826,7 @@ window.addEventListener("online", () => {
             lastBlock.endTime = add30Minutes(time);
           } else {
             blocks.push({
-              title: title || "Non-stop",
+              title: title || t("non_stop"),
               startTime: time,
               endTime: add30Minutes(time),
               bgColor,
@@ -1584,18 +1840,25 @@ window.addEventListener("online", () => {
 
       renderSchedule();
     } catch (err) {
-      currentShowLabel.textContent = "Programmaoverzicht";
-      carousel.innerHTML = `<div class="alert alert-danger mx-3 w-100">Fout bij laden rooster: ${err.message}</div>`;
+      // Toon alleen een foutmelding als er nog helemaal geen rooster was geladen
+      if (!daysData.length) {
+        currentShowLabel.textContent = t("schedule_title");
+        carousel.innerHTML = `<div class="alert alert-danger mx-3 w-100">${t("schedule_load_error")}: ${err.message}</div>`;
+      }
     }
   }
 
   function openOverlay() {
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
+    updateActiveDay(todayIndex);
     carousel.scrollTo({
       left: todayIndex * carousel.clientWidth,
       behavior: "instant",
     });
+
+    // Controleer bij openen direct op de achtergrond of er wijzigingen zijn
+    loadScheduleData();
   }
 
   function closeOverlay() {
@@ -1620,7 +1883,15 @@ window.addEventListener("online", () => {
     }
   });
 
-  // Laad direct bij opstarten en ververs de "NU"-status elke minuut
+  // Ververs direct zodra de PWA vanuit de achtergrond weer wordt geopend
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      loadScheduleData();
+    }
+  });
+
+  // Direct laden, elke minuut de "NU"-status updaten, en elke 2 minuten op wijzigingen checken
   loadScheduleData();
   setInterval(renderSchedule, 60000);
-})();
+  setInterval(loadScheduleData, 120000);
+}
