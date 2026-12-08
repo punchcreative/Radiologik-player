@@ -64,14 +64,14 @@
                         <p
                           id="currentSongDisplay"
                           class="current-song text-uppercase"
-                          data-i18n="Loading..."
+                          data-i18n="Loading"
                         >
                           Loading...
                         </p>
                         <p
                           id="currentArtistDisplay"
                           class="current-artist text-capitalize"
-                          data-i18n="playlist data"
+                          data-i18n="playlist_data"
                         >
                           playlist data
                         </p>
@@ -183,7 +183,7 @@
         <div class="schedule-header px-3 py-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <div>
-              <h2 class="h6 mb-0 fw-bold" data-i18n="Program schedule">
+              <h2 class="h6 mb-0 fw-bold" data-i18n="schedule_title">
                 Program schedule
               </h2>
               <span id="current-date-label" class="small opacity-75"></span>
@@ -191,12 +191,13 @@
             <button
               id="closeScheduleBtn"
               type="button"
-              class="btn btn-outline-light btn-sm"
+              class="schedule-close-btn"
               aria-label="Sluiten"
+              data-i18n-aria="close"
             >
               <svg
-                width="16"
-                height="16"
+                width="14"
+                height="14"
                 viewBox="0 0 16 16"
                 fill="none"
                 stroke="currentColor"

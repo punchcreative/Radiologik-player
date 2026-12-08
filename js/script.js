@@ -5,7 +5,7 @@ const TRANSLATIONS = {
     loading: "Laden...",
     playlist_data: "afspeellijst gegevens",
     schedule_loading: "Programma laden...",
-    schedule_title: "Programmaoverzicht",
+    schedule_title: "Programmering",
     roster_loading: "Laden programmering...",
     close: "Sluiten",
     live_badge: "NU",
